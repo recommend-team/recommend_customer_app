@@ -105,6 +105,11 @@ export interface BuyerOrder {
   /** Who is bringing it, so the buyer can call them. Only once it is on its way. */
   rider: { name: string; phone: string | null } | null;
   /**
+   * The courier's live map of the rider, while it is on its way. Only when Recommend has
+   * turned it on. Absent from an older server.
+   */
+  trackingUrl?: string | null;
+  /**
    * When a paid delivery is expected — payment plus the platform's delivery estimate.
    * Null for a pickup or an unpaid order. What the delivery timer counts towards.
    */
@@ -123,6 +128,11 @@ export interface BuyerOrder {
 export interface SessionIssued {
   token: string;
   sessionId: string;
+  /**
+   * While true, a delivery holds one vendor's items: a basket from several vendors is
+   * delivered as several orders, one per vendor. Sent in answer to `session:get`.
+   */
+  oneVendorPerDelivery?: boolean;
 }
 
 export interface SendMessage {
@@ -301,6 +311,8 @@ export interface OrderSummaryData {
   /** Present after payment, grouped by vendor — one entry per order actually placed. */
   vendors?: {
     orderId: string;
+    /** Whose items to take out of the basket once paid. Absent from older messages. */
+    vendorId?: string;
     vendorName?: string | null;
     /** This vendor's goods subtotal, delivery excluded. */
     subtotal?: number;
@@ -339,6 +351,8 @@ export interface PaymentLinkData {
   goodsTotal: number;
   deliveryFee: number;
   totalAmount: number;
+  /** Whose items this pays for: only those leave the basket once paid. Absent from older messages. */
+  vendorIds?: string[];
 }
 
 // ─── REST ─────────────────────────────────────────────────────────────────────
@@ -382,6 +396,12 @@ export interface StorefrontResponse {
   }[];
   /** What delivery costs. Absent from an older server. */
   deliveryFee?: number;
+  /**
+   * FLAT: `deliveryFee` is the price. BY_DISTANCE: priced per trip once the buyer gives
+   * an address, so `deliveryFee` is only a fallback and must not be shown as the price.
+   * Absent from an older server, which means FLAT.
+   */
+  deliveryPricing?: 'FLAT' | 'BY_DISTANCE';
   /** How long a delivery is expected to take. Absent from an older server. */
   deliveryEtaMinutes?: number;
 }

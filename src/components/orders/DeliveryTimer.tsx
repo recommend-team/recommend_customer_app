@@ -126,6 +126,17 @@ export function DeliveryTimer({
         </div>
       )}
 
+      {order.trackingUrl && (
+        <a
+          href={order.trackingUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-block text-[13px] font-bold text-[var(--color-brand)]"
+        >
+          Track your rider →
+        </a>
+      )}
+
       {(order.canComplete || more > 0) && (
         <div className="mt-2.5 flex items-center justify-between gap-3">
           {more > 0 ? (

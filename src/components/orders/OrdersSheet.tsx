@@ -183,6 +183,19 @@ function OrderCard({
         </div>
       )}
 
+      {/* The courier's live map, while the rider has it — only when Recommend has
+          turned it on, which the server decides. */}
+      {order.trackingUrl && (
+        <a
+          href={order.trackingUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block border-t border-[var(--color-hairline)] px-3.5 py-2.5 text-[14px] font-bold text-[var(--color-brand)]"
+        >
+          Track your rider →
+        </a>
+      )}
+
       {/* The handover code, only while someone is waiting to check it — the server
           decides when that is, as with the button below. */}
       {order.handoverCode && (

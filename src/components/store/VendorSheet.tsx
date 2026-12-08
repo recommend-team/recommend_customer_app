@@ -124,8 +124,14 @@ export function VendorSheet({
                 {Math.max(5, eta - 10)}–{eta} min
               </Chip>
             )}
-            {!!data?.deliveryFee && (
-              <Chip>{formatNaira(data.deliveryFee)} delivery</Chip>
+            {/* Priced per trip: the fee here is only a fallback, so it isn't a price
+                to show. The chat gives the real one once it has the address. */}
+            {data?.deliveryPricing === 'BY_DISTANCE' ? (
+              <Chip>Delivery calculated at checkout</Chip>
+            ) : (
+              !!data?.deliveryFee && (
+                <Chip>{formatNaira(data.deliveryFee)} delivery</Chip>
+              )
             )}
           </div>
         )}
