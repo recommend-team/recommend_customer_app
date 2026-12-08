@@ -9,11 +9,14 @@ export function OrderSummaryCard({
   actionable,
   onConfirm,
   onCancel,
+  onChangeAddress,
 }: {
   data: OrderSummaryData;
   actionable: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** A new address, keeping the order. Delivery only. */
+  onChangeAddress?: () => void;
 }) {
   const paid = data.status === 'PAID';
 
@@ -98,6 +101,20 @@ export function OrderSummaryCard({
             ? `Delivering to ${data.deliveryAddress}`
             : 'For pickup'}
           {data.buyerPhone ? ` · ${data.buyerPhone}` : ''}
+          {!paid &&
+            actionable &&
+            onChangeAddress &&
+            data.fulfillmentType === 'DELIVERY' && (
+              <>
+                {' · '}
+                <button
+                  onClick={onChangeAddress}
+                  className="font-semibold text-[var(--color-brand)] underline-offset-2 active:opacity-60"
+                >
+                  Change address
+                </button>
+              </>
+            )}
         </p>
       )}
 

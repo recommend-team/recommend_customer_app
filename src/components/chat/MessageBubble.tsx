@@ -88,6 +88,8 @@ export function MessageBubble({
           actionable={live}
           onConfirm={() => onChoose('yes')}
           onCancel={() => onChoose('no')}
+          // The chat reads these words and asks for the address again.
+          onChangeAddress={() => onChoose('Change address')}
         />
       )}
 
