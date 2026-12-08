@@ -10,6 +10,10 @@ import {
   portionPrice,
 } from '../../lib/cart/cart';
 import type { CartLine } from '../../lib/cart/cart';
+import {
+  splitDeliveryNote,
+  useOneVendorPerDelivery,
+} from '../../lib/delivery-rule';
 import { Sheet } from '../ui/Sheet';
 import { QuantityStepper } from '../ui/QuantityStepper';
 import { DishSheet } from '../store/DishSheet';
@@ -34,6 +38,11 @@ export function CartSheet({
 }) {
   const cart = useCart();
   const groups = cart.groups();
+  // Said as soon as a second vendor is in, not at checkout: nothing is a surprise later.
+  const splitNote = splitDeliveryNote(
+    cart.vendorCount,
+    useOneVendorPerDelivery(),
+  );
   const [editing, setEditing] = useState<CartLine | null>(null);
 
   return (
@@ -83,6 +92,15 @@ export function CartSheet({
             {listed(cart.removedExtras)}{' '}
             {cart.removedExtras.length === 1 ? 'was' : 'were'} removed — extras
             go with a meal from the same vendor.
+          </p>
+        )}
+
+        {splitNote && (
+          <p
+            role="note"
+            className="mb-2 rounded-xl bg-sky-50 px-3 py-2 text-[12px] text-sky-900"
+          >
+            {splitNote}
           </p>
         )}
 

@@ -39,7 +39,7 @@ export function MessageBubble({
   onPickAddress: (token: string, said: string) => void;
   /** With a dish id, the dish opens to be built over the vendor's menu. */
   onOpenVendor: (slug: string, name: string | null, dishId?: string) => void;
-  onPaid: (reference: string) => void;
+  onPaid: (reference: string, vendorIds?: string[]) => void;
 }) {
   const isBuyer = message.author === 'BUYER';
   const payload = message.payload;

@@ -35,8 +35,11 @@ export function PaymentLinkCard({
   active: boolean;
   /** The thread already carries a paid confirmation for this reference. */
   settled: boolean;
-  /** Fired once, when this order is known to be paid — the cart is emptied on it. */
-  onPaid: (reference: string) => void;
+  /**
+   * Fired once, when this order is known to be paid. The vendors it paid for leave the
+   * cart — all of it when the message predates `vendorIds`.
+   */
+  onPaid: (reference: string, vendorIds?: string[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState<string | null>(null);
@@ -54,9 +57,9 @@ export function PaymentLinkCard({
   const markPaid = useCallback(
     (announce: boolean) => {
       setPhase('paid');
-      if (announce) onPaid(data.reference);
+      if (announce) onPaid(data.reference, data.vendorIds);
     },
-    [data.reference, onPaid],
+    [data.reference, data.vendorIds, onPaid],
   );
 
   /**

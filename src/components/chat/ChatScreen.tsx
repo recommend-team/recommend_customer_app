@@ -142,13 +142,15 @@ export function ChatScreen() {
     restoreFrom.current = null;
   }, [messages]);
 
-  const { liveMessageIds, paidReferences } = useMemo(() => {
+  const { liveMessageIds, paidReferences, paidVendors } = useMemo(() => {
     let summary: string | null = null;
     let payment: string | null = null;
     // A question asked in a card — the receipt email, the extras — is live until the
     // buyer answers anything after it. Answered, or overtaken, it is a record.
     let question: string | null = null;
     const paid = new Set<string>();
+    // Whose items each paid order covered; null for a message from before it said so.
+    const vendorsPaid = new Map<string, string[] | null>();
 
     for (const message of messages) {
       const payload = message.payload;
@@ -164,7 +166,14 @@ export function ChatScreen() {
 
       if (payload?.kind === 'order_summary') {
         const settled = payload.data.status === 'PAID';
-        if (settled && payload.data.reference) paid.add(payload.data.reference);
+        if (settled && payload.data.reference) {
+          paid.add(payload.data.reference);
+          const ids = (payload.data.vendors ?? []).map((v) => v.vendorId);
+          vendorsPaid.set(
+            payload.data.reference,
+            ids.length > 0 && ids.every(Boolean) ? (ids as string[]) : null,
+          );
+        }
         summary = settled ? null : message.id;
       }
 
@@ -179,6 +188,7 @@ export function ChatScreen() {
         [summary, payment, question].filter((id): id is string => !!id),
       ),
       paidReferences: paid,
+      paidVendors: vendorsPaid,
     };
   }, [messages]);
 
@@ -199,8 +209,23 @@ export function ChatScreen() {
     setCartOpen(false);
   };
 
-  const { clear: emptyCart } = cart;
-  const clearPaidCart = useCallback(() => emptyCart(), [emptyCart]);
+  const { clear: emptyCart, removeVendors } = cart;
+  /**
+   * Take what was just paid for out of the basket — only those vendors' items. A
+   * basket delivered one vendor at a time keeps the rest for their own orders. A message
+   * from before payments named their vendors empties it, as it always did.
+   */
+  const takeOutPaid = useCallback(
+    (vendorIds: string[] | null | undefined) => {
+      if (vendorIds && vendorIds.length > 0) removeVendors(vendorIds);
+      else emptyCart();
+    },
+    [emptyCart, removeVendors],
+  );
+  const clearPaidCart = useCallback(
+    (_reference: string, vendorIds?: string[]) => takeOutPaid(vendorIds),
+    [takeOutPaid],
+  );
 
   const seenPaid = useRef<Set<string> | null>(null);
 
@@ -214,20 +239,25 @@ export function ChatScreen() {
     }
 
     let landed = false;
+    let everything = false;
+    const vendorIds: string[] = [];
     for (const reference of paidReferences) {
       if (!seenPaid.current.has(reference)) {
         seenPaid.current.add(reference);
         landed = true;
+        const ids = paidVendors.get(reference);
+        if (ids) vendorIds.push(...ids);
+        else everything = true;
       }
     }
 
     if (landed) {
-      emptyCart();
+      takeOutPaid(everything ? null : vendorIds);
       // The new order, before the buyer goes looking for it.
       chatClient.requestOrders();
       setOfferAlerts(true);
     }
-  }, [messages.length, paidReferences, emptyCart]);
+  }, [messages.length, paidReferences, paidVendors, takeOutPaid]);
 
   return (
     // `relative` so the sheets can cover the conversation without covering the page.

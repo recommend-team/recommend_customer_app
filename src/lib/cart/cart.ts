@@ -190,6 +190,16 @@ class CartStore {
     this.commit();
   };
 
+  /**
+   * Take out these vendors' items — those just paid for. The rest of a basket being
+   * delivered one vendor at a time stays for its own order.
+   */
+  removeVendors = (vendorIds: string[]): void => {
+    const paid = new Set(vendorIds);
+    this.lines = this.lines.filter((line) => !paid.has(line.vendorId));
+    this.commit();
+  };
+
   /** How many of a product are in: packs, for a dish built as packs. */
   quantityOf = (productId: string): number =>
     this.lines

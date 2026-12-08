@@ -27,6 +27,7 @@ export interface UseCart extends CartState {
   remove: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
   clear: () => void;
+  removeVendors: (vendorIds: string[]) => void;
   quantityOf: (productId: string) => number;
   hasPacks: (productId: string) => boolean;
   groups: () => CartVendorGroup[];
@@ -46,6 +47,7 @@ export function useCart(): UseCart {
     remove: cart.remove,
     setQuantity: cart.setQuantity,
     clear: cart.clear,
+    removeVendors: cart.removeVendors,
     quantityOf: cart.quantityOf,
     hasPacks: cart.hasPacks,
     groups: cart.groups,

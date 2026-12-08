@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { config } from './config';
 import { getToken, setToken } from './session';
+import { setOneVendorPerDelivery } from './delivery-rule';
 import { CHAT_NAMESPACE } from './contract';
 import type { PushSubscriptionBody } from './push';
 import type {
@@ -9,6 +10,7 @@ import type {
   ChatError,
   ChatMessage,
   SendMessage,
+  SessionIssued,
   StartCheckout,
 } from './contract';
 
@@ -115,8 +117,12 @@ export class ChatClient {
       this.handlers.onConnectionChange?.(false),
     );
 
-    this.socket.on('session', (data: { token: string }) => {
+    this.socket.on('session', (data: SessionIssued) => {
       if (data?.token) setToken(data.token);
+      // Only the answer to `session:get` carries the rule; other session events leave it.
+      if (typeof data?.oneVendorPerDelivery === 'boolean') {
+        setOneVendorPerDelivery(data.oneVendorPerDelivery);
+      }
     });
 
     this.socket.on('chat:message', (message: ChatMessage) => {

@@ -1,5 +1,6 @@
 import { useCart } from '../../hooks/useCart';
 import { formatNaira } from '../../lib/cart/cart';
+import { useOneVendorPerDelivery } from '../../lib/delivery-rule';
 
 /**
  * The cart's presence in the chat.
@@ -9,6 +10,8 @@ import { formatNaira } from '../../lib/cart/cart';
  */
 export function CartBar({ onOpen }: { onOpen: () => void }) {
   const { itemCount, goodsTotal, vendorCount } = useCart();
+  // The short form of the basket's note: delivered, it's one order per vendor.
+  const split = useOneVendorPerDelivery() && vendorCount > 1;
 
   if (itemCount === 0) return null;
 
@@ -27,6 +30,7 @@ export function CartBar({ onOpen }: { onOpen: () => void }) {
           <span className="font-normal text-white/75">
             {' '}
             · {vendorCount} vendors
+            {split && ` · ${vendorCount} deliveries`}
           </span>
         )}
       </span>
