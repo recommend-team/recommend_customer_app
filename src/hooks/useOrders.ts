@@ -11,6 +11,12 @@ export interface UseOrders {
   failed: boolean;
   refresh: () => void;
   complete: (reference: string) => void;
+  /** Cancel the whole order. Only offered while `canCancel`. */
+  cancel: (reference: string) => void;
+  /** The order being cancelled, until the server answers. */
+  cancelling: string | null;
+  /** Why the last cancel did not go through, worded for the buyer. */
+  cancelError: { reference: string; message: string } | null;
   /** Paid and not yet finished — what the Orders tab counts. */
   inProgress: number;
   /** An order is new or has moved on since the buyer last looked. */
@@ -59,15 +65,48 @@ export function useOrders(active: boolean, connected: boolean): UseOrders {
   const [failed, setFailed] = useState(false);
   // Null until the first list arrives on a device that has never looked.
   const [seen, setSeen] = useState<Seen | null>(loadSeen);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [cancelError, setCancelError] =
+    useState<UseOrders['cancelError']>(null);
 
   useEffect(() => {
     chatClient.setOrdersHandler((next) => {
       setOrders(next);
       setLoading(false);
       setFailed(false);
+      setCancelling(null);
     });
     return () => chatClient.setOrdersHandler(undefined);
   }, []);
+
+  useEffect(() => {
+    chatClient.setCancelErrorHandler((message) => {
+      setCancelling((reference) => {
+        if (reference) setCancelError({ reference, message });
+        return null;
+      });
+      // A vendor may have tapped Ready since the list was sent: show it as it is now.
+      chatClient.requestOrders();
+    });
+    return () => chatClient.setCancelErrorHandler(undefined);
+  }, []);
+
+  // No answer at all: say so, rather than leave "Cancelling…" up for ever.
+  useEffect(() => {
+    if (!cancelling) return;
+    const timer = setTimeout(() => {
+      setCancelling((reference) => {
+        if (reference) {
+          setCancelError({
+            reference,
+            message: "We couldn't cancel that just now. Please try again.",
+          });
+        }
+        return null;
+      });
+    }, TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [cancelling]);
 
   // Quietly, without the loading state the open sheet shows. Signing in or out swaps
   // whose orders these are.
@@ -129,6 +168,12 @@ export function useOrders(active: boolean, connected: boolean): UseOrders {
     chatClient.completeOrder(reference);
   }, []);
 
+  const cancel = useCallback((reference: string) => {
+    setCancelError(null);
+    setCancelling(reference);
+    chatClient.cancelOrder(reference);
+  }, []);
+
   const { inProgress, hasNews } = useMemo(() => {
     const live = orders.filter((order) => IN_PROGRESS.has(order.status));
     return {
@@ -144,6 +189,9 @@ export function useOrders(active: boolean, connected: boolean): UseOrders {
     failed,
     refresh: request,
     complete,
+    cancel,
+    cancelling,
+    cancelError,
     inProgress,
     hasNews: hasNews && !active,
   };

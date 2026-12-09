@@ -392,6 +392,11 @@ export function ChatScreen() {
         open={ordersOpen}
         onClose={() => setOrdersOpen(false)}
         orders={orders}
+        onAskTeam={(reference) => {
+          // Tapping is asking: worded so the chat passes them to a person straight away.
+          setOrdersOpen(false);
+          send(`I'd like to speak to someone about my order ${reference}`);
+        }}
       />
       <AppMenu
         open={menuOpen}

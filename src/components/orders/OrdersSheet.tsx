@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { UseOrders } from '../../hooks/useOrders';
 import { formatNaira } from '../../lib/cart/cart';
 import { Sheet } from '../ui/Sheet';
@@ -9,12 +10,24 @@ import type { BuyerOrder, OrderStatus } from '../../lib/contract';
 export function OrdersSheet({
   open,
   onClose,
-  orders: { orders, loading, failed, refresh, complete },
+  orders: {
+    orders,
+    loading,
+    failed,
+    refresh,
+    complete,
+    cancel,
+    cancelling,
+    cancelError,
+  },
+  onAskTeam,
 }: {
   open: boolean;
   onClose: () => void;
   /** Owned by the chat screen, so the Orders tab can count them while this is shut. */
   orders: UseOrders;
+  /** Too late to cancel: take the buyer to a person, in the chat. */
+  onAskTeam: (reference: string) => void;
 }) {
   return (
     <Sheet
@@ -59,6 +72,14 @@ export function OrdersSheet({
             key={order.reference}
             order={order}
             onComplete={() => complete(order.reference)}
+            onCancel={() => cancel(order.reference)}
+            cancelling={cancelling === order.reference}
+            cancelError={
+              cancelError?.reference === order.reference
+                ? cancelError.message
+                : null
+            }
+            onAskTeam={() => onAskTeam(order.reference)}
           />
         ))}
       </ul>
@@ -76,11 +97,20 @@ export function OrdersSheet({
 function OrderCard({
   order,
   onComplete,
+  onCancel,
+  cancelling,
+  cancelError,
+  onAskTeam,
 }: {
   order: BuyerOrder;
   onComplete: () => void;
+  onCancel: () => void;
+  cancelling: boolean;
+  cancelError: string | null;
+  onAskTeam: () => void;
 }) {
   const done = order.status === 'COMPLETED';
+  const going = GOING.has(order.status);
 
   return (
     <li className="overflow-hidden rounded-2xl bg-white shadow-sm">
@@ -231,7 +261,146 @@ function OrderCard({
           Received · thank you
         </p>
       )}
+
+      {/* Offered only while the server says so: paid, nothing ready, no rider. */}
+      {order.canCancel && (
+        <CancelOrder
+          total={order.totalAmount}
+          cancelling={cancelling}
+          onCancel={onCancel}
+        />
+      )}
+
+      {/* Asked to cancel and refused (a vendor got there first), or too late from the
+          start: the team can still help. */}
+      {!order.canCancel && going && (
+        <AskTeam
+          reason={cancelError ?? order.cancelBlockedReason ?? null}
+          open={!!cancelError}
+          onAskTeam={onAskTeam}
+        />
+      )}
+
+      {order.status === 'CANCELLED' && order.paidAt && (
+        <p className="border-t border-[var(--color-hairline)] px-3.5 py-2.5 text-center text-[12px] leading-snug font-semibold text-[var(--color-ink)]/60">
+          Cancelled · our team will refund you {formatNaira(order.totalAmount)}
+        </p>
+      )}
+
+      {order.status === 'REFUNDED' && (
+        <p className="border-t border-[var(--color-hairline)] py-2.5 text-center text-[12px] font-semibold text-purple-700">
+          Refunded
+        </p>
+      )}
     </li>
+  );
+}
+
+/** Paid and not yet finished: where cancelling, or asking the team, means something. */
+const GOING: ReadonlySet<OrderStatus> = new Set<OrderStatus>([
+  'PAID',
+  'PROCESSING',
+  'READY',
+  'DISPATCHED',
+]);
+
+/**
+ * "Cancel order", then "are you sure?" in place — no dialog over a sheet. The whole
+ * order goes, so the question says so, and says who pays them back.
+ */
+function CancelOrder({
+  total,
+  cancelling,
+  onCancel,
+}: {
+  total: number;
+  cancelling: boolean;
+  onCancel: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+
+  if (cancelling) {
+    return (
+      <p className="border-t border-[var(--color-hairline)] py-3 text-center text-[13px] font-semibold text-[var(--color-ink)]/55">
+        Cancelling…
+      </p>
+    );
+  }
+
+  if (!confirming) {
+    return (
+      <button
+        onClick={() => setConfirming(true)}
+        className="w-full border-t border-[var(--color-hairline)] py-2.5 text-[13px] font-semibold text-red-700 transition active:scale-[0.99]"
+      >
+        Cancel order
+      </button>
+    );
+  }
+
+  return (
+    <div className="border-t border-[var(--color-hairline)] px-3.5 py-3">
+      <p className="text-center text-[13px] leading-snug text-[var(--color-ink)]">
+        Cancel the whole order? Our team will refund you {formatNaira(total)}.
+      </p>
+      <div className="mt-2.5 flex gap-2">
+        <button
+          onClick={() => setConfirming(false)}
+          className="flex-1 rounded-xl bg-black/5 py-2.5 text-[13px] font-bold text-[var(--color-ink)] transition active:scale-95"
+        >
+          Keep it
+        </button>
+        <button
+          onClick={() => {
+            setConfirming(false);
+            onCancel();
+          }}
+          className="flex-1 rounded-xl bg-red-600 py-2.5 text-[13px] font-bold text-white transition active:scale-95"
+        >
+          Yes, cancel it
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Quiet until asked: most buyers with an order on its way don't want to cancel it. */
+function AskTeam({
+  reason,
+  open: startOpen,
+  onAskTeam,
+}: {
+  reason: string | null;
+  open: boolean;
+  onAskTeam: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  if (!open && !startOpen) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="w-full border-t border-[var(--color-hairline)] py-2.5 text-[12px] font-semibold text-[var(--color-ink)]/50"
+      >
+        Need to cancel or change something?
+      </button>
+    );
+  }
+
+  return (
+    <div className="border-t border-[var(--color-hairline)] px-3.5 py-3 text-center">
+      {reason && (
+        <p className="text-[13px] leading-snug text-[var(--color-ink)]/75">
+          {reason}
+        </p>
+      )}
+      <button
+        onClick={onAskTeam}
+        className="mt-2.5 w-full rounded-xl bg-[var(--color-orange)] py-2.5 text-[13px] font-bold text-white transition active:scale-95"
+      >
+        Ask our team
+      </button>
+    </div>
   );
 }
 

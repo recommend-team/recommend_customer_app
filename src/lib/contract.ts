@@ -45,6 +45,11 @@ export interface ClientEvents {
   'checkout:start': (body: StartCheckout) => void;
   'orders:list': (body: Record<string, never>) => void;
   'orders:complete': (body: { reference: string }) => void;
+  /**
+   * Cancel the whole order. Answered with `orders:list`, or `chat:error`
+   * `CANNOT_CANCEL` with the reason, worded for the buyer.
+   */
+  'orders:cancel': (body: { reference: string }) => void;
   /** Register this device for order notifications (N4). */
   'push:subscribe': (body: {
     endpoint: string;
@@ -97,6 +102,13 @@ export interface BuyerOrder {
   totalAmount: number;
   /** True only when confirming receipt is the buyer's next move. Decided server-side. */
   canComplete: boolean;
+  /**
+   * The buyer can still cancel it themselves: paid, no vendor has it ready, no rider.
+   * Decided server-side. Absent from an older server.
+   */
+  canCancel?: boolean;
+  /** Why not, worded for the buyer. Null when they can. */
+  cancelBlockedReason?: string | null;
   /**
    * The code to show — to the rider on a delivery, at the counter on a pickup. Null except
    * while someone is waiting to check it.
@@ -173,6 +185,8 @@ export type ChatErrorCode =
   | 'CHECKOUT_FAILED'
   /** A pack past the limits — more than 10 portions, 5 of an extra, 50 packs. */
   | 'INVALID_CART'
+  /** Too late to cancel an order — a vendor has it ready, or a rider has it. */
+  | 'CANNOT_CANCEL'
   | 'CONNECTION_FAILED';
 
 export interface ChatError {

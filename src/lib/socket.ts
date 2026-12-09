@@ -33,6 +33,7 @@ export class ChatClient {
   private handlers: ChatClientHandlers = {};
 
   private ordersHandler?: (orders: BuyerOrder[]) => void;
+  private cancelErrorHandler?: (message: string) => void;
 
   /** Listeners for live messages, which survive `connect` like the orders handler. */
   private readonly liveListeners = new Set<(message: ChatMessage) => void>();
@@ -135,9 +136,14 @@ export class ChatClient {
     this.socket.on('chat:typing', (data: { isTyping: boolean }) =>
       this.handlers.onTyping?.(Boolean(data?.isTyping)),
     );
-    this.socket.on('chat:error', (error: ChatError) =>
-      this.handlers.onError?.(error),
-    );
+    this.socket.on('chat:error', (error: ChatError) => {
+      // About the Cancel button in the Orders sheet, and shown there — not in the chat.
+      if (error?.code === 'CANNOT_CANCEL') {
+        this.cancelErrorHandler?.(error.message);
+        return;
+      }
+      this.handlers.onError?.(error);
+    });
 
     this.socket.on('orders:list', (data: { orders: BuyerOrder[] }) =>
       this.ordersHandler?.(data?.orders ?? []),
@@ -181,6 +187,16 @@ export class ChatClient {
 
   completeOrder(reference: string): void {
     this.socket?.emit('orders:complete', { reference });
+  }
+
+  /** Answered with `orders:list`, or the reason it is too late (see below). */
+  cancelOrder(reference: string): void {
+    this.socket?.emit('orders:cancel', { reference });
+  }
+
+  /** Why a cancel was refused, for the Orders sheet. */
+  setCancelErrorHandler(handler?: (message: string) => void): void {
+    this.cancelErrorHandler = handler;
   }
 
   registerPush(body: PushSubscriptionBody): Promise<boolean> {
